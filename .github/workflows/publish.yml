@@ -27,6 +27,7 @@ jobs:
           8.x
           9.x
           10.x
+          11.x
     - name: Determine Version
       # tag 触发以 tag 为准（v2.6.2026.1024 → 2.6.2026.1024），保证包版本与 Release 一致；
       # 手工触发没有 tag，按 csproj 的 VersionPrefix + 当天日期拼版本，只发包不建 Release

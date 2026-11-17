@@ -32,7 +32,7 @@ NuGet: `NewLife.IP`
 
 ---
 ## Features
-- Multi-target frameworks: net45 ~ net10.0 plus netstandard2.0 / 2.1, one package for all
+- Multi-target frameworks: net45 ~ net11.0 plus netstandard2.0 / 2.1, one package for all
 - Zero third-party runtime dependencies (relies only on the `NewLife.Core` basics)
 - AOT friendly: NativeAOT smoke tests (win-x64 / linux-x64 / linux-arm64) plus LoongArch LA64 verification, with CI unit tests covering four RIDs
 - Automatic download & update of IP data files (configurable data directory and download source)

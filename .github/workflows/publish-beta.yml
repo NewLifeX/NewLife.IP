@@ -30,6 +30,7 @@ jobs:
           8.x
           9.x
           10.x
+          11.x
     - name: Build
       run: |
         dotnet pack --version-suffix "$(date +%Y.%m%d-beta%H%M)" -c Release -o out NewLife.IP/NewLife.IP.csproj

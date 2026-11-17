@@ -34,7 +34,7 @@ Nuget：`NewLife.IP`
 
 ---
 ## 特性 (Features)
-- 多目标框架：net45 ~ net10.0 及 netstandard2.0 / 2.1，一包通用
+- 多目标框架：net45 ~ net11.0 及 netstandard2.0 / 2.1，一包通用
 - 零第三方运行时依赖（仅依赖 `NewLife.Core` 基础能力）
 - AOT 友好：NativeAOT 冒烟（win-x64 / linux-x64 / linux-arm64）+ 龙芯 LA64 验证，CI 单元测试覆盖四大 RID
 - 自动下载 & 更新 IP 数据文件（可配置数据目录与下载源）
