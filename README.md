@@ -1,8 +1,6 @@
 # NewLife.IP - IP Address Database
 
 ![GitHub top language](https://img.shields.io/github/languages/top/newlifex/NewLife.IP?logo=github)
-
-
 ![GitHub License](https://img.shields.io/github/license/NewLifeX/NewLife.IP?logo=github)
 ![NuGet Downloads](https://img.shields.io/nuget/dt/NewLife.IP?logo=nuget)
 ![NuGet](https://img.shields.io/nuget/v/NewLife.IP?logo=nuget)
