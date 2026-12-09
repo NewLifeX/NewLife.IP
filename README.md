@@ -32,7 +32,7 @@ NuGet: `NewLife.IP`
 ## Features
 - Multi-target frameworks: net45 ~ net11.0 plus netstandard2.0 / 2.1, one package for all
 - Zero third-party runtime dependencies (relies only on the `NewLife.Core` basics)
-- AOT friendly: NativeAOT smoke tests (win-x64 / linux-x64 / linux-arm64) plus LoongArch LA64 verification, with CI unit tests covering four RIDs
+- AOT friendly: NativeAOT + `PublishTrimmed` smoke tests (win-x64 / linux-x64 / linux-arm64) plus LoongArch LA64 verification, with CI unit tests covering four RIDs
 - Automatic download & update of IP data files (configurable data directory and download source)
 - GZip-compressed database file (`ip.gz`), automatically decompressed to a temp file on first use and then opened via MMF
 - Binary search with O(log N) complexity; compact index structure (7 bytes / record + variable-length strings)
@@ -194,6 +194,8 @@ Q: Can I load everything into memory for acceleration?
 A: MMF is already lightweight enough and usually needs no extra caching; if you need a custom cache, wrap a result dictionary at a higher layer.  
 Q: How do I disable automatic downloads?  
 A: Pre-place an `ip.gz` with a valid size and date in the data directory, or use a read-only environment and manage updates yourself.  
+Q: What should I watch out for in NativeAOT / trimmed deployments?  
+A: Non-.NET Framework targets reference `System.Text.Encoding.CodePages` explicitly, so trimming keeps it. Do not enable `InvariantGlobalization` (GB18030 needs code pages); otherwise the library falls back to ASCII and logs a one-time warning at initialization. Read-only database mounts (containers/sandboxes) are supported via a read-only mapping or a temporary copy.  
 
 ---
 ## Running Unit Tests
@@ -207,7 +209,7 @@ Main verifications:
 - Stability of multi-threaded concurrent resolution
 - Boundary behavior of the constructed library (out-of-range, index gaps, redirected records)
 
-CI (triggered on push/PR) runs the full unit test suite on four RIDs: win-x64 / linux-x64 / linux-arm64 / linux-la64 (LoongArch, QEMU); an `AotSmoke` project performs NativeAOT smoke comparisons (see `.github/workflows/`).
+CI (triggered on push/PR) runs the full unit test suite on four RIDs: win-x64 / linux-x64 / linux-arm64 / linux-la64 (LoongArch, QEMU); an `AotSmoke` project compares three ways: JIT, NativeAOT publish and `PublishTrimmed` (trimmed, non-AOT) publish, covering 24 scenarios (including read-only file mapping, download failure tolerance and the encoding-unavailable hint). The AOT analyzer check runs with `-warnaserror` on the netstandard2.0 / net8.0~net11.0 library assets and on the test project (caller's view); see `.github/workflows/`.
 
 ---
 ## Versioning / Updates
