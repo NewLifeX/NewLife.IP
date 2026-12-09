@@ -26,6 +26,7 @@ public class IpDatabase : IDisposable
     private ILog _log;
     MemoryMappedFile _mmf;
     MemoryMappedViewAccessor _view;
+    Boolean _readOnly;
     String _tempFile;
     #endregion
 
@@ -76,10 +77,45 @@ public class IpDatabase : IDisposable
             _tempFile = file2;
         }
 
-        // 启用MMF
-        _mmf = MemoryMappedFile.CreateFromFile(file, FileMode.Open, null, 0, MemoryMappedFileAccess.ReadWrite);
+        // 启用MMF。查询只需要读权限，先按读写打开；只读介质/沙箱/无写权限文件回退只读映射，
+        // 否则容器内把数据库文件挂载为只读时会在初始化阶段直接抛 UnauthorizedAccessException
+        var readFile = file;
+        try
+        {
+            _mmf = MemoryMappedFile.CreateFromFile(file, FileMode.Open, null, 0, MemoryMappedFileAccess.ReadWrite);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // 部分平台即使只读映射也不接受 ReadOnly 属性的文件（非 POSIX 语义的 FS 或 Windows 无管理员权限），
+            // 复制到临时文件并清除只读位后再映射
+            if ((File.GetAttributes(file) & FileAttributes.ReadOnly) != 0)
+            {
+                var file2 = Path.GetTempFileName();
+                File.Copy(file, file2, true);
+                TryClearReadOnly(file2);
+                readFile = file2;
+                _tempFile = file2;
+            }
 
-        var view = _view ??= _mmf.CreateViewAccessor();
+            try
+            {
+                _mmf = MemoryMappedFile.CreateFromFile(readFile, FileMode.Open, null, 0, MemoryMappedFileAccess.Read);
+                _readOnly = true;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                if (readFile != file) throw;
+                var file3 = Path.GetTempFileName();
+                File.Copy(file, file3, true);
+                TryClearReadOnly(file3);
+                _tempFile = file3;
+                _mmf = MemoryMappedFile.CreateFromFile(file3, FileMode.Open, null, 0, MemoryMappedFileAccess.Read);
+                _readOnly = true;
+            }
+        }
+
+        var view = _view ??= CreateView();
+
         Start = view.ReadUInt32(0);
         End = view.ReadUInt32(4);
         Count = (End - Start) / 7u + 1;
@@ -88,6 +124,21 @@ public class IpDatabase : IDisposable
 
         return this;
     }
+
+    static void TryClearReadOnly(String file)
+    {
+        try
+        {
+            var attrs = File.GetAttributes(file);
+            if ((attrs & FileAttributes.ReadOnly) != 0) File.SetAttributes(file, attrs & ~FileAttributes.ReadOnly);
+        }
+        catch { }
+    }
+
+    // 只读映射必须用只读视图：在某些平台（Windows 上以 Read 权限映射）尝试创建
+    // 可写视图会抛 UnauthorizedAccessException，这里对只读映射显式声明只读访问
+    MemoryMappedViewAccessor CreateView() =>
+        _mmf.CreateViewAccessor(0, 0, _readOnly ? MemoryMappedFileAccess.Read : MemoryMappedFileAccess.ReadWrite);
     #endregion
 
     #region 方法
@@ -98,7 +149,7 @@ public class IpDatabase : IDisposable
     {
         // 频繁销毁视图会导致性能下降
         //using var view = _mmf.CreateViewAccessor();
-        var view = _view ??= _mmf.CreateViewAccessor();
+        var view = _view ??= CreateView();
 
         // 二分法搜索，找到IP所在区间
         // 索引区间之外的IP必须返回空；旧实现会在区间外反复收缩到同一索引，导致死循环
@@ -125,7 +176,7 @@ public class IpDatabase : IDisposable
     /// <returns></returns>
     public (IndexInfo, String area, String addr) GetIndex(UInt32 idx)
     {
-        var view = _view ??= _mmf.CreateViewAccessor();
+        var view = _view ??= CreateView();
 
         var info = ReadIndexInfo(view, idx);
         var (area, addr) = ReadAddressInfo(view, info.Offset);

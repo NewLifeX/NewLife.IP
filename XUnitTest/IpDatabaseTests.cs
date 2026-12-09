@@ -203,6 +203,50 @@ public class IpDatabaseTests : IClassFixture<IpDatabaseFixture>
         db.Dispose();
         db.Dispose();
     }
+
+    [Fact(DisplayName = "只读属性的数据库文件回退只读映射仍可查询")]
+    public void SetFile_ReadOnly()
+    {
+        var file = BuildFile(TestDbBuilder.DefaultRecords);
+        var attrs = File.GetAttributes(file);
+        File.SetAttributes(file, attrs | FileAttributes.ReadOnly);
+        try
+        {
+            using var db = new IpDatabase();
+            db.SetFile(file);
+
+            Assert.Equal(3u, db.Count);
+            var (area, addr) = db.GetAddress(0x00000164u);
+            Assert.Equal("测试省B", area);
+            Assert.Equal("测试运营商B", addr);
+        }
+        finally
+        {
+            File.SetAttributes(file, attrs);
+        }
+    }
+
+    [Fact(DisplayName = "只读映射下遍历索引与查询均可用")]
+    public void SetFile_ReadOnly_GetIndex()
+    {
+        var file = BuildFile(TestDbBuilder.DefaultRecords);
+        var attrs = File.GetAttributes(file);
+        File.SetAttributes(file, attrs | FileAttributes.ReadOnly);
+        try
+        {
+            using var db = new IpDatabase();
+            db.SetFile(file);
+
+            // 只读映射必须使用只读视图，否则 Windows 上创建可写视图会抛 UnauthorizedAccessException
+            var (info, _, _) = db.GetIndex(0);
+            Assert.Equal(0x00000000u, info.Start);
+            Assert.Equal("测试省A", db.GetAddress(0x00000064u).area);
+        }
+        finally
+        {
+            File.SetAttributes(file, attrs);
+        }
+    }
 }
 
 /// <summary>默认测试数据库夹具，整个测试类共享一份，避免每个用例重复落盘</summary>

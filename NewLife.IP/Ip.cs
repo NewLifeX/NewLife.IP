@@ -31,7 +31,11 @@ public class Ip
 #endif
     }
 
+    /// <summary>下载地址。默认取 <see cref="Setting.PluginServer"/>，可指向测试服务或镜像站</summary>
+    public String Server { get; set; }
+
     private Boolean? _inited;
+    private static Int32 _encodingWarned;
     /// <summary>初始化</summary>
     /// <returns></returns>
     public Boolean Init()
@@ -40,6 +44,11 @@ public class Ip
         lock (typeof(Ip))
         {
             if (_inited != null) return _inited.Value;
+
+            // 编码不可用（InvariantGlobalization/裁剪）时只提示一次，避免每次查询刷日志
+            var encError = IpEncoding.Error;
+            if (encError != null && Interlocked.CompareExchange(ref _encodingWarned, 1, 0) == 0)
+                Log?.Warn(LogPrefix + encError);
 
             var ip = DbFile;
             if (ip.IsNullOrEmpty())
@@ -89,7 +98,8 @@ public class Ip
     private Boolean Download(String ip)
     {
         var set = Setting.Current;
-        var url = set.PluginServer;
+        var url = Server;
+        if (url.IsNullOrEmpty()) url = set.PluginServer;
 
         var fi = ip.AsFile();
         if (fi == null || !fi.Exists)

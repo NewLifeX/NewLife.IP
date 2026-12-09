@@ -6,29 +6,22 @@ namespace NewLife.IP;
 /// <remarks>
 /// 纯真兼容库传统使用 GB2312/GBK；GB18030 是其超集，既能正确读取既有数据，
 /// 又能在 DB-IP CSV 转换时保留中文以外的地名（带音标拉丁字母、阿拉伯文、韩文等）。
-/// .NET Core 默认不带代码页编码，首次使用本类型时自动注册 <c>CodePagesEncodingProvider</c>；
-/// netstandard 资产在 .NET Core 宿主上通过反射注册，不引入额外 NuGet 依赖。
+/// 非 .NET Framework 目标显式引用 System.Text.Encoding.CodePages，编译期即可见代码页提供程序，
+/// 无需反射注册，裁剪/AOT 分析器可正确保留该程序集；.NET Framework 自带代码页，不引入额外依赖。
 /// </remarks>
 internal static class IpEncoding
 {
     /// <summary>数据库文本编码。GB18030，兼容 GB2312/GBK</summary>
     public static Encoding Db { get; } = Create();
 
+    /// <summary>编码不可用时的原因。为空表示可用；用户可见，配合日志一次性提示部署要求</summary>
+    public static String Error { get; private set; }
+
     private static Encoding Create()
     {
-#if NETCOREAPP
+#if !NETFRAMEWORK
         // .NET Core/Android/iOS 默认只带 Unicode 编码，GB18030 需先注册代码页提供程序
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-#elif NETSTANDARD
-        // netstandard 资产可能跑在 .NET Core 上（如 netcoreapp3.1），此时 CodePagesEncodingProvider
-        // 不在编译引用中；反射注册可避免为旧目标引入额外 NuGet 依赖（.NET Framework 自带代码页，Type 为 null）
-        try
-        {
-            var type = Type.GetType("System.Text.CodePagesEncodingProvider, System.Text.Encoding.CodePages");
-            if (type?.GetProperty("Instance", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)?.GetValue(null) is EncodingProvider provider)
-                Encoding.RegisterProvider(provider);
-        }
-        catch { }
 #endif
         try
         {
@@ -36,8 +29,17 @@ internal static class IpEncoding
         }
         catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException)
         {
-            // 极端裁剪环境缺少 GB18030 时退回 GB2312（.NET 中映射为 GBK），保证既有纯真库仍可读取
-            return Encoding.GetEncoding("GB2312");
+            // 极端裁剪 / InvariantGlobalization 环境缺少 GB18030 时退回 GB2312（.NET 中映射为 GBK），保证既有纯真库仍可读取
+            try
+            {
+                return Encoding.GetEncoding("GB2312");
+            }
+            catch (Exception ex2) when (ex2 is ArgumentException || ex2 is NotSupportedException)
+            {
+                // 两种编码都不可用：返回 ASCII 兜底避免类型初始化崩溃，由 Error 与日志告知用户
+                Error = "GB18030/GB2312 code pages are unavailable; set InvariantGlobalization=false or reference System.Text.Encoding.CodePages. IP database text will be garbled.";
+                return Encoding.ASCII;
+            }
         }
     }
 }
