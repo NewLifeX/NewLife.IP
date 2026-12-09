@@ -8,14 +8,20 @@
     <OutputPath>..\Bin\UnitTest</OutputPath>
 
     <IsPackable>false</IsPackable>
+    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0'))">
+    <!-- 与库的构建期硬约束对齐：测试工程同样启用 AOT/裁剪分析器，库的标注在真实调用方上验证 -->
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <!-- xUnit v3 基于 Microsoft.Testing.Platform：VS2026 与 dotnet test 均走 MTP 进程内执行，
        省去 VSTest 宿主启动与独立发现阶段，测试项目必须为可执行程序 -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.7" />
-    <PackageReference Include="NewLife.Core" Version="12.0.2026.1024" />
-    <PackageReference Include="xunit.v3" Version="4.0.2" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+    <PackageReference Include="NewLife.Core" Version="12.1.2026.1201" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 
   <ItemGroup>

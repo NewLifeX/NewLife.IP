@@ -18,6 +18,9 @@
     <SignAssembly>True</SignAssembly>
     <AssemblyOriginatorKeyFile>..\Doc\newlife.snk</AssemblyOriginatorKeyFile>
     <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <!-- NewLife.Core 12.1 传递引入 System.IO.Hashing 11.0.1，其 buildTransitive 对 net6~net9 目标报“未测试”警告；
+         该提示仅为构建期 TFM 声明，不影响运行，抑制以免 AOT 分析器 -warnaserror 检查被无关告警打断 -->
+    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
   </PropertyGroup>
 
   <!-- net8.0+ 常驻启用 AOT/裁剪分析器：0 告警成为构建期硬约束（aot.yml 分析器检查）
@@ -44,14 +47,17 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.402">
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="NewLife.Core" Version="12.0.2026.1024" />
+    <PackageReference Include="NewLife.Core" Version="12.1.2026.1201" />
+    <!-- 非 .NET Framework 目标显式引用代码页提供程序：GB18030/GB2312 解库依赖它，
+         显式引用后编译期可见、裁剪与 AOT 分析器可正确保留（原 netstandard 分支的反射注册不可分析） -->
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="11.0.1" Condition="'$(TargetFramework)' != 'net45' and '$(TargetFramework)' != 'net461'" />
   </ItemGroup>
 
   <ItemGroup>
