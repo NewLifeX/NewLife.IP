@@ -5,6 +5,7 @@
 // 说明：AOT 能力验收冒烟件，由 .github/workflows/aot.yml 的 aot 矩阵自动执行（非 0 退出码即失败）。
 using System.Globalization;
 using System.Net;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -16,7 +17,17 @@ using NewLife.Net;
 using XUnitTest;
 
 try { Console.OutputEncoding = Encoding.UTF8; } catch { }
-// 注意：此处故意不注册 CodePagesEncodingProvider，由库在首次使用 IpCsv/IpDatabase 时自动注册
+// 注意：此处故意不注册 CodePagesEncodingProvider，由库在首次使用 IpCsv/IpDatabase 时自动注册。
+// 但 System.Text.Encoding.CodePages 本身是库的编译期依赖，裁剪时需要被保留，这里先加载一次把问题暴露在冒烟里
+try
+{
+    _ = typeof(CodePagesEncodingProvider).FullName;
+    Console.WriteLine("[diag] CodePagesEncodingProvider available");
+}
+catch (Exception ex)
+{
+    Console.WriteLine($"[diag] CodePagesEncodingProvider missing: {ex.GetType().Name}");
+}
 
 Console.WriteLine("=== NewLife.IP AOT smoke ===");
 Console.WriteLine($"framework={RuntimeInformation.FrameworkDescription}");
@@ -35,6 +46,7 @@ void Run(String name, Action action)
     {
         results.Add((name, false, $"{ex.GetType().Name}: {ex.Message}"));
         Console.WriteLine($"[FAIL] {name} -> {ex.GetType().Name}: {ex.Message}");
+        Console.WriteLine(ex.StackTrace);
     }
 }
 
@@ -138,6 +150,60 @@ try
         using var db = new IpDatabase().SetFile(file);
         var (text, addr) = db.GetAddress(0x0B000010u);
         if (text != area || addr != "São Paulo") throw new Exception($"({text},{addr})");
+    });
+
+    Run("IpDatabase_ReadOnlyFile", () =>
+    {
+        // 只读容器/沙箱里数据库文件不可写：SetFile 必须回退只读映射，否则初始化阶段直接失败
+        var file = Path.Combine(temp, "readonly.ip");
+        TestDbBuilder.Build(file, TestDbBuilder.DefaultRecords);
+
+        var attrs = File.GetAttributes(file);
+        File.SetAttributes(file, attrs | FileAttributes.ReadOnly);
+        try
+        {
+            using var db = new IpDatabase().SetFile(file);
+            var (area, addr) = db.GetAddress("0.0.1.100".ToUInt32IP());
+            if (area != "测试省B" || addr != "测试运营商B") throw new Exception($"({area},{addr})");
+        }
+        finally
+        {
+            File.SetAttributes(file, attrs);
+        }
+    });
+
+    Run("Ip_DownloadFailure", () =>
+    {
+        // 自动下载路径在 AOT 下的可达性：指向必然失败的服务，必须在超时内返回 false 且不抛异常
+        var file = Path.Combine(temp, "download", "ip.gz");
+        var ip = new Ip { DbFile = file, Server = "http://127.0.0.1:1/ip.gz" };
+
+        // 默认日志会输出下载失败诊断，这里静默以免淹没冒烟结果
+        var old = XTrace.Log;
+        XTrace.Log = Logger.Null;
+        Boolean rs;
+        Int64 cost;
+        try
+        {
+            var start = Environment.TickCount64;
+            rs = ip.Init();
+            cost = Environment.TickCount64 - start;
+        }
+        finally
+        {
+            XTrace.Log = old;
+        }
+
+        if (rs) throw new Exception("下载不应成功");
+        if (cost > 20_000) throw new Exception($"耗时过长 {cost}ms");
+    });
+
+    Run("Ip_EncodingUnavailableHint", () =>
+    {
+        // 编码不可用（InvariantGlobalization/裁剪）时库必须给出可定位的一次性提示，而不是静默返回空
+        var field = typeof(Ip).GetField("_encodingWarned", BindingFlags.Static | BindingFlags.NonPublic);
+        if (field == null) throw new Exception("找不到 _encodingWarned");
+        if (field.FieldType != typeof(Int32)) throw new Exception($"类型={field.FieldType.Name}");
     });
 
     // ============ API 高层查询封装 ============

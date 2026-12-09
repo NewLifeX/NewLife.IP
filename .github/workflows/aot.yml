@@ -27,11 +27,16 @@ jobs:
           10.x
           11.x
     - name: AOT Analyzer Check
+      # -warnaserror 会把 SourceLink 在检出目录下“源链接为空”的告警也升级为错误；
+      # 分析器检查与源链接无关，直接关闭 SourceLink，只让 trim/AOT 分析器告警成为构建期硬约束。
+      # 除库本身外，同时检查测试工程（调用方视角）与 netstandard2.0 资产：后者决定裁剪应用装载 netstandard 资产时是否安全
       run: |
-        dotnet build NewLife.IP/NewLife.IP.csproj -f net8.0 -c Release -warnaserror
-        dotnet build NewLife.IP/NewLife.IP.csproj -f net9.0 -c Release -warnaserror
-        dotnet build NewLife.IP/NewLife.IP.csproj -f net10.0 -c Release -warnaserror
-        dotnet build NewLife.IP/NewLife.IP.csproj -f net11.0 -c Release -warnaserror
+        dotnet build NewLife.IP/NewLife.IP.csproj -f netstandard2.0 -c Release -warnaserror -p:EnableSourceLink=false
+        dotnet build NewLife.IP/NewLife.IP.csproj -f net8.0 -c Release -warnaserror -p:EnableSourceLink=false
+        dotnet build NewLife.IP/NewLife.IP.csproj -f net9.0 -c Release -warnaserror -p:EnableSourceLink=false
+        dotnet build NewLife.IP/NewLife.IP.csproj -f net10.0 -c Release -warnaserror -p:EnableSourceLink=false
+        dotnet build NewLife.IP/NewLife.IP.csproj -f net11.0 -c Release -warnaserror -p:EnableSourceLink=false
+        dotnet build XUnitTest/XUnitTest.csproj -c Release -warnaserror -p:EnableSourceLink=false
 
   # NativeAOT 冒烟矩阵（非阻塞观察项）：NativeAOT 官方不支持跨 OS 编译，每个 RID 用原生 runner 发布运行（AotSmoke 21 场景）。
   # win-x64 / linux-x64 / linux-arm64 全覆盖；linux-la64 见文件末尾 job。任何失败仅记录、不阻塞主分支。
@@ -72,6 +77,13 @@ jobs:
       # 任一场景失败即非 0 退出码
       shell: bash
       run: ./AotSmoke/bin/aot-out/${{ matrix.bin }}
+    - name: Publish Trimmed Smoke
+      # 覆盖“裁剪但不 AOT”的常见部署组合（PublishTrimmed 无 AOT）：分析器之外，真实裁剪仍可能移走运行期才用到的类型。
+      # 库是多目标工程，发布时用 TargetFrameworks 把内部引用收敛到 net10.0，避免 trim 资产为 net45 等旧目标重复评估
+      run: dotnet publish AotSmoke/AotSmoke.csproj -c Release -r ${{ matrix.rid }} -p:PublishAot=false -p:PublishTrimmed=true -p:TargetFrameworks=net10.0 -o AotSmoke/bin/trim-out
+    - name: Run Trimmed Smoke
+      shell: bash
+      run: ./AotSmoke/bin/trim-out/${{ matrix.bin }}
 
   # Linux LoongArch64（LA64，非阻塞观察项）：NativeAOT 官方无 LA64 目标（ILCompiler 未承诺），
   # 以该 RID 的 JIT 运行验证库的 LA64 兼容性（AotSmoke 21 场景），NativeAOT 发布列为探索项。

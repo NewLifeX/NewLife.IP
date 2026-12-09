@@ -53,6 +53,25 @@ jobs:
         path: Bin/MobileSmoke/**/*.apk
         if-no-files-found: ignore
 
+  # Android 裁剪构建（不跑模拟器）：冒烟工程默认关闭裁剪只验证启动链路，
+  # 这里用 SdkOnly 汇编级裁剪验证库在移动端裁剪后仍能正常链接（AotSmoke 覆盖桌面端 NativeAOT/trim，移动端补此构建）
+  android-trim:
+    name: android trim build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup dotNET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+    - name: Install Android workload
+      run: dotnet workload install android || sudo dotnet workload install android
+    - name: Build with SdkOnly linking
+      run: dotnet build Samples/MobileSmoke/MobileSmoke.csproj -c Release -f net10.0-android --nologo -p:AndroidLinkMode=SdkOnly -p:TrimmerSingleWarn=false
+
   # iOS 模拟器：构建 .app 并安装运行，读取应用容器内的 smoke.json。
   ios:
     name: ios simulator
