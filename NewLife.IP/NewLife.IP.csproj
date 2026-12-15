@@ -57,7 +57,7 @@
     <PackageReference Include="NewLife.Core" Version="12.1.2026.1201" />
     <!-- 非 .NET Framework 目标显式引用代码页提供程序：GB18030/GB2312 解库依赖它，
          显式引用后编译期可见、裁剪与 AOT 分析器可正确保留（原 netstandard 分支的反射注册不可分析） -->
-    <PackageReference Include="System.Text.Encoding.CodePages" Version="11.0.1" Condition="'$(TargetFramework)' != 'net45' and '$(TargetFramework)' != 'net461'" />
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="11.0.1" Condition="'$(TargetFramework)' != 'net45' and '$(TargetFramework)' != 'net461' and '$(TargetFramework)' != 'net11.0'" />
   </ItemGroup>
 
   <ItemGroup>
