@@ -33,9 +33,18 @@ var area = ip.GetArea();
 
 ## 核心特性
 
-- 高吞吐、低延遲，已在生產環境大規模驗證
-- 能力與資料內建，無需外部服務即可執行
-- 跨平台支援 Windows、Linux、macOS 與 ARM64/LoongArch64
+- 多目標框架：net45、netstandard2.0、net6.0、net8.0、net10.0、net11.0，一套通用
+- 零第三方執行時間相依（僅依賴 `NewLife.Core` 基礎能力）
+- AOT 友善：NativeAOT + `PublishTrimmed` 冒煙（win-x64 / linux-x64 / linux-arm64）與龍芯 LA64 驗證，CI 單元測試覆蓋四大 RID
+- 自動下載與更新 IP 資料檔（可設定資料目錄與下載來源）
+- GZip 壓縮資料庫檔（`ip.gz`），首次使用自動解壓到暫存檔後以 MMF 開啟
+- 二分搜尋，O(log N) 複雜度；索引結構精簡（每筆 7 位元組 + 變長字串）
+- 執行緒安全的並行查詢（唯讀 + ThreadStatic 緩衝區）
+- 便捷擴充方法：`string.IPToAddress()` / `IPAddress.ToUInt32()` 等
+- 可插入 `NewLife.Net` 生態，透過 `IpResolver.Register()` 統一解析
+- **雙資料來源**：本機離線（MMF 毫秒回應）+ 線上 API（可選，預設 ip-api.com，含快取與容錯），`IpResolver.Online` 一鍵切換
+- 執行階段多語系：31 種語言詞表（對齊 NewLife.Core，英文回退）；日誌支援注入記錄器、實例前綴與獨立日誌語言
+- MIT 授權，便於商用與二次開發
 
 ## 文件
 
@@ -105,6 +114,28 @@ NewLife 生態系按相依分層，各專案獨立版本、獨立發行。下面
 | [LuckyClover](https://github.com/NewLifeX/LuckyClover) | 從較舊的宿主啟動時，自動安裝相符的 .NET 執行階段。 | — |
 
 > 徽章取各專案主套件；主題套件、擴充套件與衛星套件見對應 NuGet 頁面。未在表中列出的 30 多個套件（FTP、Office 擴充、各類協定驅動等）見 [NewLifeX 組織](https://github.com/NewLifeX) 與 [newlifex.com](https://newlifex.com)。
+
+## 常見問題
+
+Q: 是否支援 IPv6？
+
+A: 目前版本專注於 IPv4，若有明確場景與公開高品質 IPv6 資料來源，歡迎提交 Issue。
+
+Q: 資料來源從哪裡來？
+
+A: 使用與純真資料庫相容的格式（含重定向結構），使用者可自行替換。
+
+Q: 我能否只載入記憶體加速？
+
+A: MMF 已足夠輕量，通常無需額外快取；如需自訂快取，可在上層封裝結果字典。
+
+Q: 如何停用自動下載？
+
+A: 預先放置合法體積與日期的 `ip.gz` 到資料目錄，或設定唯讀環境並自行管理更新。
+
+Q: NativeAOT / 裁剪部署要注意什麼？
+
+A: 非 .NET Framework 目標依 TFM 引用對應版本的 `System.Text.Encoding.CodePages`（netstandard2.0 / net6.0 用 6.0.1，net8.0 用 10.0.16，net10.0 / net11.0 由共用框架提供），裁剪時會保留提供者；但請勿開啟 `InvariantGlobalization`（GB18030 需要代碼頁），否則程式庫只回退 ASCII 並在初始化時輸出一次警告。資料庫檔唯讀掛載（容器/沙箱）已支援，會回退唯讀映射或暫存副本。
 
 ## 新生命開發團隊
 

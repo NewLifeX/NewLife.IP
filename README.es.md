@@ -33,9 +33,18 @@ var area = ip.GetArea();
 
 ## Características
 
-- Alto rendimiento y baja latencia, probado a escala de producción
-- Capacidades y datos integrados; funciona sin servicios externos
-- Multiplataforma: Windows, Linux, macOS y ARM64/LoongArch64
+- Marcos de destino múltiples: net45, netstandard2.0, net6.0, net8.0, net10.0, net11.0, un paquete para todos
+- Cero dependencias de terceros en tiempo de ejecución (solo necesita lo básico de `NewLife.Core`)
+- Compatible con AOT: pruebas de smoke NativeAOT + `PublishTrimmed` (win-x64 / linux-x64 / linux-arm64) más verificación LoongArch LA64, con pruebas unitarias de CI sobre cuatro RID
+- Descarga y actualización automática de archivos de datos IP (directorio de datos y fuente de descarga configurables)
+- Archivo de base de datos comprimido GZip (`ip.gz`), se descomprime automáticamente en un archivo temporal al primer uso y luego se abre mediante MMF
+- Búsqueda binaria con complejidad O(log N); estructura de índice compacta (7 bytes / registro + cadenas de longitud variable)
+- Consultas concurrentes seguras para subprocesos (solo lectura + buffers ThreadStatic)
+- Métodos de extensión convenientes: `string.IPToAddress()` / `IPAddress.ToUInt32()` y más
+- Integrable en el ecosistema `NewLife.Net`, con resolución unificada mediante `IpResolver.Register()`
+- **Doble fuente de datos**: local sin conexión (MMF, respuesta en milisegundos) + API en línea (opcional, ip-api.com por defecto, con caché y tolerancia a fallos), alternables con un interruptor mediante `IpResolver.Online`
+- Localización en tiempo de ejecución: tablas para 31 idiomas (alineadas con NewLife.Core, respaldo en inglés); el registro admite loggers inyectados, prefijos de instancia y un idioma de registro independiente
+- Licencia MIT, fácil para uso comercial / desarrollo secundario
 
 ## Documentación
 
@@ -105,6 +114,28 @@ NewLife es un ecosistema por capas de proyectos de código abierto con versionad
 | [LuckyClover](https://github.com/NewLifeX/LuckyClover) | Instala automáticamente el runtime de .NET correspondiente cuando se ejecuta desde un host más antiguo. | — |
 
 > Las insignias muestran el paquete principal de cada proyecto; los paquetes de temas, extensiones y satélites figuran en sus páginas de NuGet. Los más de 30 paquetes no listados aquí (FTP, extensiones de Office, controladores de protocolo, etc.) están disponibles en la [organización NewLifeX](https://github.com/NewLifeX) y en [newlifex.com](https://newlifex.com).
+
+## Preguntas frecuentes
+
+Q: ¿Se admite IPv6?
+
+A: La versión actual se centra en IPv4. Si tiene un escenario claro y una fuente de datos IPv6 pública de alta calidad, no dude en abrir un Issue.
+
+Q: ¿De dónde provienen los datos?
+
+A: Usa un formato compatible con la base de datos Pure IP (CZ88), incluida la estructura de redirección, y los usuarios pueden reemplazarla por sus propios datos.
+
+Q: ¿Puedo cargar todo en memoria para acelerar?
+
+A: MMF ya es lo bastante ligero y normalmente no necesita caché adicional; si necesita una caché personalizada, envuelva un diccionario de resultados en una capa superior.
+
+Q: ¿Cómo deshabilito las descargas automáticas?
+
+A: Coloque previamente un `ip.gz` con tamaño y fecha válidos en el directorio de datos, o use un entorno de solo lectura y gestione las actualizaciones usted mismo.
+
+Q: ¿Qué debo tener en cuenta en despliegues NativeAOT / recortados?
+
+A: Los destinos que no son .NET Framework referencian `System.Text.Encoding.CodePages` con versiones específicas (netstandard2.0 / net6.0 usan 6.0.1, net8.0 usa 10.0.16, y net10.0 / net11.0 usan el framework compartido), por lo que el recorte conserva el proveedor. No habilite `InvariantGlobalization` (GB18030 necesita páginas de códigos); de lo contrario, la biblioteca usa ASCII como respaldo y registra una advertencia única al inicializarse. Los montajes de bases de datos de solo lectura (contenedores/sandboxes) son compatibles mediante mapeo de solo lectura o una copia temporal.
 
 ## Equipo
 

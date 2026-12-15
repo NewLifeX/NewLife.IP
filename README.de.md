@@ -33,9 +33,18 @@ var area = ip.GetArea();
 
 ## Funktionen
 
-- Hoher Durchsatz und niedrige Latenz, im Produktivbetrieb erprobt
-- Integrierte Funktionen und Daten; läuft ohne externe Dienste
-- Plattformübergreifend: Windows, Linux, macOS und ARM64/LoongArch64
+- Mehrfachziel-Frameworks: net45, netstandard2.0, net6.0, net8.0, net10.0, net11.0, ein Paket für alle
+- Keine Laufzeitabhängigkeiten von Drittanbietern (nur die grundlegenden Funktionen von `NewLife.Core`)
+- AOT-freundlich: NativeAOT- und `PublishTrimmed`-Rauchtests (win-x64 / linux-x64 / linux-arm64) plus LoongArch-LA64-Prüfung, mit CI-Einzeltests über vier RIDs
+- Automatischer Download und Aktualisierung der IP-Datendateien (konfigurierbares Datenverzeichnis und Downloadquelle)
+- GZip-komprimierte Datenbankdatei (`ip.gz`), wird beim ersten Gebrauch automatisch in eine temporäre Datei entpackt und dann per MMF geöffnet
+- Binäre Suche mit O(log N)-Komplexität; kompakte Indexstruktur (7 Byte / Datensatz + Zeichenketten variabler Länge)
+- Threadsichere gleichzeitige Abfragen (schreibgeschützt + ThreadStatic-Puffer)
+- Praktische Erweiterungsmethoden: `string.IPToAddress()` / `IPAddress.ToUInt32()` und mehr
+- Einbindbar in das `NewLife.Net`-Ökosystem, mit einheitlicher Auflösung über `IpResolver.Register()`
+- **Zwei Datenquellen**: lokal offline (MMF, Antwort in Millisekunden) + Online-API (optional, standardmäßig ip-api.com, mit Cache und Fehlertoleranz), mit einem Schalter über `IpResolver.Online` umschaltbar
+- Laufzeitlokalisierung: Worttabellen für 31 Sprachen (abgestimmt auf NewLife.Core, englischer Rückfall); Protokollierung unterstützt injizierte Log-Objekte, Instanzpräfixe und eine unabhängige Protokollsprache
+- MIT-Lizenz, einfach für kommerzielle Nutzung / Weiterentwicklung
 
 ## Dokumentation
 
@@ -105,6 +114,28 @@ NewLife ist ein geschichtetes Ökosystem unabhängig versionierter Open-Source-P
 | [LuckyClover](https://github.com/NewLifeX/LuckyClover) | Installiert automatisch die passende .NET-Laufzeit, wenn es von einem älteren Host gestartet wird. | — |
 
 > Die Badges zeigen das primäre Paket jedes Projekts; Theme-, Erweiterungs- und Satellitenpakete sind auf den jeweiligen NuGet-Seiten aufgeführt. Die hier nicht aufgeführten über 30 Pakete (FTP, Office-Erweiterungen, Protokolltreiber und mehr) sind in der [NewLifeX-Organisation](https://github.com/NewLifeX) und auf [newlifex.com](https://newlifex.com) verfügbar.
+
+## Häufig gestellte Fragen
+
+Q: Wird IPv6 unterstützt?
+
+A: Die aktuelle Version konzentriert sich auf IPv4. Wenn Sie ein klares Szenario und eine öffentliche, hochwertige IPv6-Datenquelle haben, können Sie gerne ein Issue einreichen.
+
+Q: Woher stammen die Daten?
+
+A: Es verwendet ein mit der Pure IP (CZ88)-Datenbank kompatibles Format (einschließlich der Weiterleitungsstruktur); Benutzer können es durch eigene Daten ersetzen.
+
+Q: Kann ich alles in den Speicher laden, um es zu beschleunigen?
+
+A: MMF ist bereits leichtgewichtig genug und benötigt normalerweise keinen zusätzlichen Cache; wenn Sie einen benutzerdefinierten Cache benötigen, kapseln Sie ein Ergebnisswörterbuch in einer höheren Schicht.
+
+Q: Wie deaktiviere ich automatische Downloads?
+
+A: Legen Sie vorher eine `ip.gz` mit gültiger Größe und Datum im Datenverzeichnis ab, oder verwenden Sie eine schreibgeschützte Umgebung und verwalten Sie Updates selbst.
+
+Q: Was ist bei NativeAOT- / getrimmten Bereitstellungen zu beachten?
+
+A: Ziele außerhalb von .NET Framework referenzieren `System.Text.Encoding.CodePages` mit zielspezifischen Versionen (netstandard2.0 / net6.0 nutzen 6.0.1, net8.0 nutzt 10.0.16 und net10.0 / net11.0 nutzen das gemeinsame Framework), sodass das Trimmen den Anbieter beibehält. Aktivieren Sie nicht `InvariantGlobalization` (GB18030 benötigt Codepages); andernfalls fällt die Bibliothek auf ASCII zurück und protokolliert einmalig eine Warnung bei der Initialisierung. Schreibgeschützte Datenbank-Mounts (Container/Sandboxes) werden über ein schreibgeschütztes Mapping oder eine temporäre Kopie unterstützt.
 
 ## Team
 

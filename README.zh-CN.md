@@ -32,7 +32,7 @@ Nuget：`NewLife.IP`
 
 ---
 ## 特性 (Features)
-- 多目标框架：net45 ~ net11.0 及 netstandard2.0 / 2.1，一包通用
+- 多目标框架：net45、netstandard2.0、net6.0、net8.0、net10.0、net11.0，一包通用
 - 零第三方运行时依赖（仅依赖 `NewLife.Core` 基础能力）
 - AOT 友好：NativeAOT + `PublishTrimmed` 冒烟（win-x64 / linux-x64 / linux-arm64）+ 龙芯 LA64 验证，CI 单元测试覆盖四大 RID
 - 自动下载 & 更新 IP 数据文件（可配置数据目录与下载源）
@@ -197,7 +197,7 @@ A: MMF 已足够轻量，通常无需额外缓存；如需自定义缓存，可�
 Q: 如何禁用自动下载？  
 A: 预先放置合法体积 & 日期的 `ip.gz` 到数据目录，或设置只读环境并自行管理更新。  
 Q: NativeAOT / 裁剪部署要注意什么？  
-A: 非 .NET Framework 目标已显式引用 `System.Text.Encoding.CodePages`，裁剪时会被保留；但请勿开启 `InvariantGlobalization`（GB18030 需要代码页），否则库只回退 ASCII 并在初始化时输出一次警告。数据库文件只读挂载（容器/沙箱）已支持，会回退只读映射或临时副本。
+A: 非 .NET Framework 目标按 TFM 引用对应版本的 `System.Text.Encoding.CodePages`（netstandard2.0 / net6.0 用 6.0.1，net8.0 用 10.0.16，net10.0 / net11.0 由共享框架提供），裁剪时会保留提供程序；但请勿开启 `InvariantGlobalization`（GB18030 需要代码页），否则库只回退 ASCII 并在初始化时输出一次警告。数据库文件只读挂载（容器/沙箱）已支持，会回退只读映射或临时副本。
 
 ---
 ## 运行单元测试

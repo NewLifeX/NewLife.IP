@@ -33,9 +33,18 @@ var area = ip.GetArea();
 
 ## Fonctionnalités
 
-- Haut débit et faible latence, éprouvés à l'échelle de la production
-- Fonctionnalités et données intégrées ; fonctionne sans service externe
-- Multiplateforme : Windows, Linux, macOS et ARM64/LoongArch64
+- Multi-ciblage : net45, netstandard2.0, net6.0, net8.0, net10.0, net11.0, un paquet pour tous
+- Aucune dépendance tierce à l'exécution (s'appuie uniquement sur les bases de `NewLife.Core`)
+- Compatible AOT : tests de fumée NativeAOT + `PublishTrimmed` (win-x64 / linux-x64 / linux-arm64) et vérification LoongArch LA64, avec tests unitaires CI couvrant quatre RID
+- Téléchargement et mise à jour automatiques des fichiers de données IP (répertoire de données et source de téléchargement configurables)
+- Base de données compressée GZip (`ip.gz`), décompressée automatiquement dans un fichier temporaire au premier usage puis ouverte via MMF
+- Recherche binaire de complexité O(log N) ; structure d'index compacte (7 octets / enregistrement + chaînes de longueur variable)
+- Requêtes concurrentes thread-safe (lecture seule + tampons ThreadStatic)
+- Méthodes d'extension pratiques : `string.IPToAddress()` / `IPAddress.ToUInt32()`, etc.
+- Intégrable dans l'écosystème `NewLife.Net`, avec résolution unifiée via `IpResolver.Register()`
+- **Deux sources de données** : local hors ligne (MMF, réponse en millisecondes) + API en ligne (optionnelle, ip-api.com par défaut, avec cache et tolérance aux pannes), basculables via `IpResolver.Online`
+- Localisation à l'exécution : tables pour 31 langues (alignées sur NewLife.Core, repli anglais) ; la journalisation prend en charge les loggers injectés, les préfixes d'instance et une langue de journal indépendante
+- Licence MIT, facile pour l'usage commercial / le développement secondaire
 
 ## Documentation
 
@@ -105,6 +114,28 @@ NewLife est un écosystème en couches de projets open source versionnés indép
 | [LuckyClover](https://github.com/NewLifeX/LuckyClover) | Installe automatiquement le runtime .NET correspondant lorsqu'il est lancé depuis un hôte plus ancien. | — |
 
 > Les badges indiquent le paquet principal de chaque projet ; les paquets de thèmes, d'extensions et satellites sont répertoriés sur leurs pages NuGet. Les plus de 30 paquets non listés ici (FTP, extensions Office, pilotes de protocoles, etc.) sont disponibles dans l'[organisation NewLifeX](https://github.com/NewLifeX) et sur [newlifex.com](https://newlifex.com).
+
+## FAQ
+
+Q: IPv6 est-il pris en charge ?
+
+A: La version actuelle se concentre sur IPv4. Si vous avez un scénario clair et une source de données IPv6 publique de haute qualité, n'hésitez pas à ouvrir une Issue.
+
+Q: D'où viennent les données ?
+
+A: Elle utilise un format compatible avec la base de données Pure IP (CZ88), y compris la structure de redirection ; les utilisateurs peuvent la remplacer par leurs propres données.
+
+Q: Puis-je tout charger en mémoire pour accélérer ?
+
+A: MMF est déjà suffisamment léger et ne nécessite généralement pas de cache supplémentaire ; si vous avez besoin d'un cache personnalisé, encapsulez un dictionnaire de résultats dans une couche supérieure.
+
+Q: Comment désactiver les téléchargements automatiques ?
+
+A: Placez au préalable un ip.gz avec une taille et une date valides dans le répertoire de données, ou utilisez un environnement en lecture seule et gérez vous-même les mises à jour.
+
+Q: Que faut-il surveiller dans les déploiements NativeAOT / trimmés ?
+
+A: Les cibles hors .NET Framework référencent System.Text.Encoding.CodePages avec des versions adaptées (netstandard2.0 / net6.0 utilisent 6.0.1, net8.0 utilise 10.0.16, et net10.0 / net11.0 utilisent le framework partagé), afin que le trimming conserve le fournisseur. N'activez pas InvariantGlobalization (GB18030 nécessite les pages de codes) ; sinon, la bibliothèque se rabat sur ASCII et journalise un avertissement unique à l'initialisation. Les montages de bases de données en lecture seule (conteneurs/bacs à sable) sont pris en charge via un mappage en lecture seule ou une copie temporaire.
 
 ## Équipe
 

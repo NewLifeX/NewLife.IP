@@ -30,7 +30,7 @@ NuGet: `NewLife.IP`
 
 ---
 ## Features
-- Multi-target frameworks: net45 ~ net11.0 plus netstandard2.0 / 2.1, one package for all
+- Multi-target frameworks: net45, netstandard2.0, net6.0, net8.0, net10.0, net11.0, one package for all
 - Zero third-party runtime dependencies (relies only on the `NewLife.Core` basics)
 - AOT friendly: NativeAOT + `PublishTrimmed` smoke tests (win-x64 / linux-x64 / linux-arm64) plus LoongArch LA64 verification, with CI unit tests covering four RIDs
 - Automatic download & update of IP data files (configurable data directory and download source)
@@ -195,7 +195,7 @@ A: MMF is already lightweight enough and usually needs no extra caching; if you 
 Q: How do I disable automatic downloads?  
 A: Pre-place an `ip.gz` with a valid size and date in the data directory, or use a read-only environment and manage updates yourself.  
 Q: What should I watch out for in NativeAOT / trimmed deployments?  
-A: Non-.NET Framework targets reference `System.Text.Encoding.CodePages` explicitly, so trimming keeps it. Do not enable `InvariantGlobalization` (GB18030 needs code pages); otherwise the library falls back to ASCII and logs a one-time warning at initialization. Read-only database mounts (containers/sandboxes) are supported via a read-only mapping or a temporary copy.  
+A: Non-.NET Framework targets reference `System.Text.Encoding.CodePages` with target-specific versions (netstandard2.0 / net6.0 use 6.0.1, net8.0 uses 10.0.16, and net10.0 / net11.0 use the shared framework), so trimming keeps the provider. Do not enable `InvariantGlobalization` (GB18030 needs code pages); otherwise the library falls back to ASCII and logs a one-time warning at initialization. Read-only database mounts (containers/sandboxes) are supported via a read-only mapping or a temporary copy.
 
 ---
 ## Running Unit Tests
