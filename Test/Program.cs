@@ -24,7 +24,7 @@ class Program
             XTrace.WriteException(ex);
         }
 
-        GC.Collect(2, GCCollectionMode.Forced, true, true);
+        //GC.Collect(2, GCCollectionMode.Forced, true, true);
         if (Runtime.Windows)
         {
             var p = Process.GetCurrentProcess();
@@ -69,6 +69,6 @@ class Program
         }
         Console.WriteLine("End");
         Console.ReadKey();
-        GC.Collect(2, GCCollectionMode.Forced, true, true);
+        //GC.Collect(2, GCCollectionMode.Forced, true, true);
     }
 }
