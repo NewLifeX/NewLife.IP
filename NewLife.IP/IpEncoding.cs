@@ -6,8 +6,8 @@ namespace NewLife.IP;
 /// <remarks>
 /// 纯真兼容库传统使用 GB2312/GBK；GB18030 是其超集，既能正确读取既有数据，
 /// 又能在 DB-IP CSV 转换时保留中文以外的地名（带音标拉丁字母、阿拉伯文、韩文等）。
-/// 非 .NET Framework 目标显式引用 System.Text.Encoding.CodePages，编译期即可见代码页提供程序，
-/// 无需反射注册，裁剪/AOT 分析器可正确保留该程序集；.NET Framework 自带代码页，不引入额外依赖。
+/// .NET Framework 自带代码页；非 .NET Framework 目标首次使用时注册 <c>CodePagesEncodingProvider</c>，
+/// 其中 netstandard2.0、net6.0~net10.0 由包引用提供程序，net11.0 由共享框架提供程序。
 /// </remarks>
 internal static class IpEncoding
 {
@@ -20,7 +20,7 @@ internal static class IpEncoding
     private static Encoding Create()
     {
 #if !NETFRAMEWORK
-        // .NET Core/Android/iOS 默认只带 Unicode 编码，GB18030 需先注册代码页提供程序
+        // .NET Core/Android/iOS 默认只带 Unicode 编码，GB18030 需先注册代码页提供程序；net11.0 的程序集来自共享框架，同样需要注册
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 #endif
         try

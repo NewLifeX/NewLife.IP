@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net45;net461;netstandard2.0;netstandard2.1;net6.0;net7.0;net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
+    <TargetFrameworks>net45;netstandard2.0;net6.0;net8.0;net10.0;net11.0</TargetFrameworks>
     <AssemblyTitle>NewLife.IP - IPv4 Geolocation Library</AssemblyTitle>
     <Description>High-performance local IPv4 geolocation lookup library based on memory-mapped binary search, with automatic IP database updates.</Description>
     <Company>新生命开发团队</Company>
@@ -55,9 +55,10 @@
 
   <ItemGroup>
     <PackageReference Include="NewLife.Core" Version="12.1.2026.1201" />
-    <!-- 非 .NET Framework 目标显式引用代码页提供程序：GB18030/GB2312 解库依赖它，
-         显式引用后编译期可见、裁剪与 AOT 分析器可正确保留（原 netstandard 分支的反射注册不可分析） -->
-    <PackageReference Include="System.Text.Encoding.CodePages" Version="11.0.1" Condition="'$(TargetFramework)' != 'net45' and '$(TargetFramework)' != 'net461' and '$(TargetFramework)' != 'net11.0'" />
+    <!-- GB18030/GB2312 解码需要代码页提供程序。.NET Framework 自带代码页；netstandard2.0 与 net6.0
+         使用 6.x（兼容旧宿主与 .NET 6）；net8.0 使用 10.x 包（真实程序集资产）；net10.0、net11.0 由共享框架提供 CodePages，net10.0 的包仅是占位资产。 -->
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="6.0.1" Condition="'$(TargetFramework)' == 'netstandard2.0' or '$(TargetFramework)' == 'net6.0'" />
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="10.0.16" Condition="'$(TargetFramework)' == 'net8.0'" />
   </ItemGroup>
 
   <ItemGroup>

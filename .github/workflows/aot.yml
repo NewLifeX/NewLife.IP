@@ -29,11 +29,11 @@ jobs:
     - name: AOT Analyzer Check
       # -warnaserror 会把 SourceLink 在检出目录下“源链接为空”的告警也升级为错误；
       # 分析器检查与源链接无关，直接关闭 SourceLink，只让 trim/AOT 分析器告警成为构建期硬约束。
-      # 除库本身外，同时检查测试工程（调用方视角）与 netstandard2.0 资产：后者决定裁剪应用装载 netstandard 资产时是否安全
+      # 除库本身外，同时检查测试工程（调用方视角）与 netstandard2.0 / net6.0 资产：它们决定裁剪应用装载旧目标资产时是否安全
       run: |
         dotnet build NewLife.IP/NewLife.IP.csproj -f netstandard2.0 -c Release -warnaserror -p:EnableSourceLink=false
+        dotnet build NewLife.IP/NewLife.IP.csproj -f net6.0 -c Release -warnaserror -p:EnableSourceLink=false
         dotnet build NewLife.IP/NewLife.IP.csproj -f net8.0 -c Release -warnaserror -p:EnableSourceLink=false
-        dotnet build NewLife.IP/NewLife.IP.csproj -f net9.0 -c Release -warnaserror -p:EnableSourceLink=false
         dotnet build NewLife.IP/NewLife.IP.csproj -f net10.0 -c Release -warnaserror -p:EnableSourceLink=false
         dotnet build NewLife.IP/NewLife.IP.csproj -f net11.0 -c Release -warnaserror -p:EnableSourceLink=false
         dotnet build XUnitTest/XUnitTest.csproj -c Release -warnaserror -p:EnableSourceLink=false
