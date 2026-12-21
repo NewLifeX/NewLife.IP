@@ -4,7 +4,7 @@ using NewLife.Net;
 namespace NewLife.IP;
 
 /// <summary>IP地址解析器</summary>
-public class IpResolver : IIPResolver
+public class IpResolver : IIPResolver, IDisposable
 {
     private Ip _ip = new();
     private OnlineIp _online;
@@ -44,6 +44,9 @@ public class IpResolver : IIPResolver
             return (String.Empty, String.Empty);
         }
     }
+
+    /// <summary>释放本地IP数据库占用的文件句柄和临时文件</summary>
+    public void Dispose() => _ip.Dispose();
 
     /// <summary>注册IP地址解析器</summary>
     public static void Register()

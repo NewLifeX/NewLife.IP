@@ -7,7 +7,7 @@ using NewLife;
 namespace NewLife.IP;
 
 /// <summary>IP搜索</summary>
-public class Ip
+public class Ip : IDisposable
 {
     private IpDatabase _zip;
     private ILog _log;
@@ -84,6 +84,7 @@ public class Ip
             }
             catch (Exception ex)
             {
+                zip.Dispose();
                 _inited = false;
                 Log?.ErrorPrefixed(LogPrefix, "{0}", ex);
 
@@ -93,6 +94,14 @@ public class Ip
 
         _inited = true;
         return true;
+    }
+
+    /// <summary>释放数据库占用的文件句柄和临时文件</summary>
+    public void Dispose()
+    {
+        _zip?.Dispose();
+        _zip = null;
+        _inited = false;
     }
 
     private Boolean Download(String ip)

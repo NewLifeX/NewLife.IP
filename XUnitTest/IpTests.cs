@@ -112,6 +112,18 @@ public class IpTests : IClassFixture<BigFileFixture>
         }
     }
 
+    [Fact(DisplayName = "Dispose 释放内部数据库且可重复调用")]
+    public void Dispose_ReleasesDatabase()
+    {
+        var ip = new Ip { DbFile = _fixture.File };
+        Assert.True(ip.Init());
+        Assert.NotNull(ip.Db);
+
+        ip.Dispose();
+        Assert.Null(ip.Db);
+        ip.Dispose();
+    }
+
     [Fact(DisplayName = "GetAddress 字符串IP返回区域地址")]
     public void GetAddress_String()
     {
