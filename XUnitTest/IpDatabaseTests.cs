@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using NewLife.IP;
 using Xunit;
@@ -14,6 +15,9 @@ public class IpDatabaseTests : IClassFixture<IpDatabaseFixture>
     public IpDatabaseTests(IpDatabaseFixture fixture) => _fixture = fixture;
 
     static IpDatabaseTests() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
+    static String GetTempFile(IpDatabase db) =>
+        (String)typeof(IpDatabase).GetField("_tempFile", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(db);
 
     /// <summary>构造自定义记录集的临时数据库文件</summary>
     static String BuildFile(params TestDbBuilder.DbRecord[] records)
@@ -45,6 +49,59 @@ public class IpDatabaseTests : IClassFixture<IpDatabaseFixture>
 
         Assert.Equal(8u, db.Start);
         Assert.Equal(3u, db.Count);
+    }
+
+    [Fact(DisplayName = "Dispose 清理gz解压产生的临时文件")]
+    public void SetFile_Gz_DisposeDeletesTempFile()
+    {
+        var gz = Path.Combine(Path.GetTempPath(), "NewLife.IP_" + Guid.NewGuid().ToString("N") + ".gz");
+        TestDbBuilder.CompressGz(_fixture.File, gz);
+
+        IpDatabase db = null;
+        try
+        {
+            db = new IpDatabase();
+            db.SetFile(gz);
+
+            var temp = GetTempFile(db);
+            Assert.NotNull(temp);
+            Assert.True(File.Exists(temp));
+            Assert.Equal(new FileInfo(_fixture.File).Length, new FileInfo(temp).Length);
+
+            db.Dispose();
+            Assert.False(File.Exists(temp));
+        }
+        finally
+        {
+            db?.Dispose();
+            File.Delete(gz);
+        }
+    }
+
+    [Fact(DisplayName = "重复SetFile先释放上一个临时文件")]
+    public void SetFile_ReplacesTempFile()
+    {
+        var gz = Path.Combine(Path.GetTempPath(), "NewLife.IP_" + Guid.NewGuid().ToString("N") + ".gz");
+        TestDbBuilder.CompressGz(_fixture.File, gz);
+
+        IpDatabase db = null;
+        try
+        {
+            db = new IpDatabase();
+            db.SetFile(gz);
+            var temp = GetTempFile(db);
+            Assert.True(File.Exists(temp));
+
+            db.SetFile(_fixture.File);
+            Assert.False(File.Exists(temp));
+            Assert.Null(GetTempFile(db));
+            Assert.Equal(3u, db.Count);
+        }
+        finally
+        {
+            db?.Dispose();
+            File.Delete(gz);
+        }
     }
 
     [Fact(DisplayName = "GetIndex 遍历索引，返回对应记录")]

@@ -27,32 +27,26 @@ public class IpDatabase : IDisposable
     MemoryMappedFile _mmf;
     MemoryMappedViewAccessor _view;
     Boolean _readOnly;
+    FileStream _tempStream;
     String _tempFile;
     #endregion
 
     #region 构造
-    /// <summary>析构</summary>
-    ~IpDatabase() { OnDispose(false); }
-
     /// <summary>销毁</summary>
     public void Dispose()
     {
-        GC.SuppressFinalize(this);
-
-        OnDispose(true);
+        ReleaseResources();
     }
 
-    void OnDispose(Boolean disposing)
+    void ReleaseResources()
     {
-        if (disposing)
-        {
-            _view.TryDispose();
-            _mmf.TryDispose();
-
-            if (!_tempFile.IsNullOrEmpty() && File.Exists(_tempFile)) File.Delete(_tempFile);
-
-            GC.SuppressFinalize(this);
-        }
+        _view.TryDispose();
+        _view = null;
+        _mmf.TryDispose();
+        _mmf = null;
+        _tempStream.TryDispose();
+        _tempStream = null;
+        _tempFile = null;
     }
     #endregion
 
@@ -62,77 +56,106 @@ public class IpDatabase : IDisposable
     /// <returns></returns>
     public IpDatabase SetFile(String file)
     {
-        // 仅支持Gzip压缩，可用7z软件先压缩为gz格式
-        if (file.EndsWithIgnoreCase(".gz"))
-        {
-            // 解压缩到临时文件
-            var file2 = Path.GetTempFileName();
+        ReleaseResources();
+        Start = End = Count = 0;
+        _readOnly = false;
 
-            using var fs2 = File.Create(file2);
-            using var fs = File.OpenRead(file);
-            fs.DecompressGZip(fs2);
-
-            // 重新打开，切换到文件流
-            file = file2;
-            _tempFile = file2;
-        }
-
-        // 启用MMF。查询只需要读权限，先按读写打开；只读介质/沙箱/无写权限文件回退只读映射，
-        // 否则容器内把数据库文件挂载为只读时会在初始化阶段直接抛 UnauthorizedAccessException
-        var readFile = file;
         try
         {
-            _mmf = MemoryMappedFile.CreateFromFile(file, FileMode.Open, null, 0, MemoryMappedFileAccess.ReadWrite);
+            // 仅支持Gzip压缩，可用7z软件先压缩为gz格式
+            if (file.EndsWithIgnoreCase(".gz"))
+            {
+                // 解压缩到临时文件。DeleteOnClose 确保最后一个句柄关闭或进程退出时由系统删除，
+                // 不依赖调用方释放或终结器执行。
+                _tempStream = CreateTempFile(out _tempFile);
+                using var fs = File.OpenRead(file);
+                fs.DecompressGZip(_tempStream);
+                _tempStream.Flush();
+                _tempStream.Position = 0;
+                _mmf = CreateMappedFile(_tempStream, false);
+            }
+            else
+            {
+                // 启用MMF。查询只需要读权限，先按读写打开；只读介质/沙箱/无写权限文件回退只读映射，
+                // 否则容器内把数据库文件挂载为只读时会在初始化阶段直接抛 UnauthorizedAccessException
+                try
+                {
+                    _mmf = MemoryMappedFile.CreateFromFile(file, FileMode.Open, null, 0, MemoryMappedFileAccess.ReadWrite);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // 部分平台即使只读映射也不接受 ReadOnly 属性的文件（非 POSIX 语义的 FS 或 Windows 无管理员权限），
+                    // 复制到临时文件后再映射
+                    if ((File.GetAttributes(file) & FileAttributes.ReadOnly) != 0)
+                    {
+                        _mmf = CopyToTempAndMap(file);
+                    }
+                    else
+                    {
+                        try
+                        {
+                            _mmf = MemoryMappedFile.CreateFromFile(file, FileMode.Open, null, 0, MemoryMappedFileAccess.Read);
+                            _readOnly = true;
+                        }
+                        catch (UnauthorizedAccessException)
+                        {
+                            _mmf = CopyToTempAndMap(file);
+                        }
+                    }
+                }
+            }
+
+            var view = _view = CreateView();
+            Start = view.ReadUInt32(0);
+            End = view.ReadUInt32(4);
+            Count = (End - Start) / 7u + 1;
+
+            Log?.InfoPrefixed(LogPrefix, "IP record count: {0:n0}", Count);
+
+            return this;
         }
-        catch (UnauthorizedAccessException)
+        catch
         {
-            // 部分平台即使只读映射也不接受 ReadOnly 属性的文件（非 POSIX 语义的 FS 或 Windows 无管理员权限），
-            // 复制到临时文件并清除只读位后再映射
-            if ((File.GetAttributes(file) & FileAttributes.ReadOnly) != 0)
-            {
-                var file2 = Path.GetTempFileName();
-                File.Copy(file, file2, true);
-                TryClearReadOnly(file2);
-                readFile = file2;
-                _tempFile = file2;
-            }
-
-            try
-            {
-                _mmf = MemoryMappedFile.CreateFromFile(readFile, FileMode.Open, null, 0, MemoryMappedFileAccess.Read);
-                _readOnly = true;
-            }
-            catch (UnauthorizedAccessException)
-            {
-                if (readFile != file) throw;
-                var file3 = Path.GetTempFileName();
-                File.Copy(file, file3, true);
-                TryClearReadOnly(file3);
-                _tempFile = file3;
-                _mmf = MemoryMappedFile.CreateFromFile(file3, FileMode.Open, null, 0, MemoryMappedFileAccess.Read);
-                _readOnly = true;
-            }
+            ReleaseResources();
+            throw;
         }
-
-        var view = _view ??= CreateView();
-
-        Start = view.ReadUInt32(0);
-        End = view.ReadUInt32(4);
-        Count = (End - Start) / 7u + 1;
-
-        Log?.InfoPrefixed(LogPrefix, "IP record count: {0:n0}", Count);
-
-        return this;
     }
 
-    static void TryClearReadOnly(String file)
+    static FileStream CreateTempFile(out String file)
     {
+        file = Path.GetTempFileName();
         try
         {
-            var attrs = File.GetAttributes(file);
-            if ((attrs & FileAttributes.ReadOnly) != 0) File.SetAttributes(file, attrs & ~FileAttributes.ReadOnly);
+            return new FileStream(file, FileMode.Open, FileAccess.ReadWrite,
+                FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.DeleteOnClose);
         }
-        catch { }
+        catch
+        {
+            try { File.Delete(file); } catch { }
+            throw;
+        }
+    }
+
+    MemoryMappedFile CopyToTempAndMap(String file)
+    {
+        _tempStream = CreateTempFile(out _tempFile);
+        using var fs = File.OpenRead(file);
+        fs.CopyTo(_tempStream);
+        _tempStream.Flush();
+        _tempStream.Position = 0;
+        _readOnly = true;
+
+        return CreateMappedFile(_tempStream, true);
+    }
+
+    static MemoryMappedFile CreateMappedFile(FileStream stream, Boolean readOnly)
+    {
+        var access = readOnly ? MemoryMappedFileAccess.Read : MemoryMappedFileAccess.ReadWrite;
+#if NETFRAMEWORK
+        return MemoryMappedFile.CreateFromFile(stream, null, 0, access, null, HandleInheritability.None, true);
+#else
+        return MemoryMappedFile.CreateFromFile(stream, null, 0, access, HandleInheritability.None, true);
+#endif
     }
 
     // 只读映射必须用只读视图：在某些平台（Windows 上以 Read 权限映射）尝试创建
